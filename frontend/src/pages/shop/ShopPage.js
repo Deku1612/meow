@@ -2,13 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FiSearch, FiFilter, FiX, FiSliders } from 'react-icons/fi';
-import { productAPI } from '../../services/api';
+import { productAPI, settingsAPI } from '../../services/api';
 import ProductCard from '../../components/common/ProductCard';
 import { ProductCardSkeleton } from '../../components/common/LoadingSkeleton';
 import Pagination from '../../components/common/Pagination';
 
-const CATEGORIES = ['handmade', 'herbal', 'luxury', 'organic', 'medicated', 'kids'];
-const SKIN_TAGS = ['acne', 'dry_skin', 'oily_skin', 'sensitive', 'anti_aging', 'brightening', 'moisturizing', 'exfoliating'];
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First' },
   { value: 'price_asc', label: 'Price: Low to High' },
@@ -23,6 +21,8 @@ const ShopPage = () => {
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({});
   const [filterOpen, setFilterOpen] = useState(false);
+  const [productCategories, setProductCategories] = useState([]);
+  const [skinTags, setSkinTags] = useState([]);
 
   const [filters, setFilters] = useState({
     keyword: searchParams.get('keyword') || '',
@@ -38,9 +38,18 @@ const ShopPage = () => {
     setLoading(true);
     try {
       const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
-      const res = await productAPI.getAll(params);
+      const [res, settingsRes] = await Promise.all([
+        productAPI.getAll(params),
+        settingsAPI.get()
+      ]);
       setProducts(res.data.products);
       setPagination(res.data.pagination);
+      if (settingsRes.data.settings?.productCategories) {
+        setProductCategories(settingsRes.data.settings.productCategories);
+      }
+      if (settingsRes.data.settings?.skinTags) {
+        setSkinTags(settingsRes.data.settings.skinTags);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -119,13 +128,13 @@ const ShopPage = () => {
               <div>
                 <h4 className="font-semibold text-gray-800 mb-3 text-sm">Category</h4>
                 <div className="space-y-2">
-                  {CATEGORIES.map(cat => (
+                  {productCategories.map(cat => (
                     <label key={cat} className="flex items-center gap-2 cursor-pointer">
                       <input type="radio" name="category" value={cat}
                         checked={filters.category === cat}
                         onChange={() => updateFilter('category', filters.category === cat ? '' : cat)}
                         className="accent-rose-500" />
-                      <span className="text-sm text-gray-600 capitalize">{cat}</span>
+                      <span className="text-sm text-gray-600 capitalize">{cat.replace('_', ' ')}</span>
                     </label>
                   ))}
                 </div>
@@ -135,7 +144,7 @@ const ShopPage = () => {
               <div>
                 <h4 className="font-semibold text-gray-800 mb-3 text-sm">Skin Concern</h4>
                 <div className="space-y-2">
-                  {SKIN_TAGS.map(tag => (
+                  {skinTags.map(tag => (
                     <label key={tag} className="flex items-center gap-2 cursor-pointer">
                       <input type="checkbox" value={tag}
                         checked={filters.skinTag === tag}

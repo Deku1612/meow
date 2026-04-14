@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { cartAPI } from '../services/api';
 import { useAuth } from './AuthContext';
 import toast from 'react-hot-toast';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 const CartContext = createContext(null);
 
@@ -9,6 +10,8 @@ export const CartProvider = ({ children }) => {
   const { isAuthenticated } = useAuth();
   const [cart, setCart] = useState(null);
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const fetchCart = useCallback(async () => {
     if (!isAuthenticated) { setCart(null); return; }
@@ -24,7 +27,11 @@ export const CartProvider = ({ children }) => {
   useEffect(() => { fetchCart(); }, [fetchCart]);
 
   const addToCart = async (payload) => {
-    if (!isAuthenticated) { toast.error('Please login to add items'); return; }
+    if (!isAuthenticated) { 
+      toast.error('Please login to continue'); 
+      navigate('/login', { state: { from: location } });
+      return; 
+    }
     try {
       const { data } = await cartAPI.add(payload);
       setCart(data.cart);

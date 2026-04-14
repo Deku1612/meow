@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 const WishlistContext = createContext(null);
 
 export const WishlistProvider = ({ children }) => {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, updateUser } = useAuth();
   const [wishlist, setWishlist] = useState([]);
 
   useEffect(() => {
@@ -18,7 +18,10 @@ export const WishlistProvider = ({ children }) => {
     try {
       const { data } = await authAPI.toggleWishlist(productId);
       setWishlist(data.wishlist);
-      toast.success(data.message);
+      if (updateUser && user) {
+        updateUser({ ...user, wishlist: data.wishlist });
+      }
+      toast.success(data.message || 'Wishlist updated');
     } catch { toast.error('Wishlist update failed'); }
   };
 

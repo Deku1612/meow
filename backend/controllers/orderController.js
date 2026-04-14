@@ -2,6 +2,7 @@ const asyncHandler = require('express-async-handler');
 const Order = require('../models/Order');
 const Cart = require('../models/Cart');
 const Product = require('../models/Product');
+const Message = require('../models/Message');
 
 // @desc    Create order
 // @route   POST /api/orders
@@ -56,11 +57,11 @@ const createOrder = asyncHandler(async (req, res) => {
     statusHistory: [{ status: 'pending', note: 'Order placed' }],
   });
 
-  // Update product stock
+  // Update product stock and sales count
   for (const item of cart.items) {
     if (!item.isCustom && item.product) {
       await Product.findByIdAndUpdate(item.product._id, {
-        $inc: { stock: -item.quantity },
+        $inc: { stock: -item.quantity, salesCount: item.quantity },
       });
     }
   }
@@ -204,10 +205,19 @@ const cancelOrder = asyncHandler(async (req, res) => {
   order.statusHistory.push({ status: 'cancelled', note: req.body.reason || 'Cancelled by customer' });
   await order.save();
 
-  // Restore stock
+  if (order.isPaid) {
+    await Message.create({
+      user: order.user,
+      subject: `Refund Initiated for Order #${order._id.toString().slice(-6).toUpperCase()}`,
+      body: `Your order #${order._id.toString().slice(-6).toUpperCase()} has been successfully cancelled. Since you had already paid for this order, your refund process has been initiated. You will receive your full refund within 7 working days.\n\nIf you have any questions, please contact our support team.`,
+      type: 'order_update'
+    });
+  }
+
+  // Restore stock and decrement salesCount
   for (const item of order.items) {
     if (!item.isCustom && item.product) {
-      await Product.findByIdAndUpdate(item.product, { $inc: { stock: item.quantity } });
+      await Product.findByIdAndUpdate(item.product, { $inc: { stock: item.quantity, salesCount: -item.quantity } });
     }
   }
 
@@ -217,15 +227,27 @@ const cancelOrder = asyncHandler(async (req, res) => {
 // @desc    Admin: Get all orders
 // @route   GET /api/orders
 const getAllOrders = asyncHandler(async (req, res) => {
-  const { page = 1, limit = 20, status, search, user } = req.query;
+  const { page = 1, limit = 20, status, search, user, date, isPaid } = req.query;
   const query = {};
   
   if (status) {
     query.status = status;
   }
   
+  if (isPaid !== undefined) {
+    query.isPaid = isPaid === 'true';
+  }
+  
   if (user) {
     query.user = user;
+  }
+  
+  if (date) {
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+    query.createdAt = { $gte: startOfDay, $lte: endOfDay };
   }
   
   if (search) {

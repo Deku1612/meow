@@ -7,5 +7,8 @@ router.use(protect, adminOnly);
 router.get('/dashboard', getDashboard);
 router.get('/users', getAllUsers);
 router.delete('/users/:id', deleteUser);
+router.get('/reports/orders', require('../controllers/adminController').getOrdersReport);
+router.get('/reports/products', require('../controllers/adminController').getProductsReport);
+router.get('/reports/users', require('../controllers/adminController').getUsersReport);
 
 module.exports = router;

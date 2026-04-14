@@ -42,6 +42,18 @@ const AdminReviews = () => {
     }
   };
 
+  const handleToggleFeature = async (productId, reviewId) => {
+    try {
+      const res = await productAPI.toggleFeaturedReview(productId, reviewId);
+      setReviews(prev => prev.map(r => 
+        r.reviewId === reviewId ? { ...r, isFeatured: res.data.isFeatured } : r
+      ));
+      toast.success(res.data.message);
+    } catch (err) {
+      toast.error('Failed to update feature status');
+    }
+  };
+
   const filteredReviews = reviews.filter(r => 
     r.userName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     r.productName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -110,13 +122,22 @@ const AdminReviews = () => {
                       {new Date(r.createdAt).toLocaleDateString('en-IN')}
                     </td>
                     <td className="px-5 py-4">
-                      <button 
-                        onClick={() => handleDelete(r.product, r.reviewId)}
-                        title="Delete Review"
-                        className="w-8 h-8 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 flex items-center justify-center transition-colors"
-                      >
-                        <FiTrash2 size={14} />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button 
+                          onClick={() => handleToggleFeature(r.product, r.reviewId)}
+                          title={r.isFeatured ? "Remove from Highlights" : "Feature on Homepage"}
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${r.isFeatured ? 'bg-amber-50 text-amber-500 hover:bg-amber-100' : 'bg-gray-50 text-gray-400 hover:bg-gray-100 hover:text-amber-500'}`}
+                        >
+                          <FiStar size={14} className={r.isFeatured ? "fill-current" : ""} />
+                        </button>
+                        <button 
+                          onClick={() => handleDelete(r.product, r.reviewId)}
+                          title="Delete Review"
+                          className="w-8 h-8 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 flex items-center justify-center transition-colors"
+                        >
+                          <FiTrash2 size={14} />
+                        </button>
+                      </div>
                     </td>
                   </motion.tr>
                 ))

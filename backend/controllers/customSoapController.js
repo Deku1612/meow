@@ -1,25 +1,27 @@
 const asyncHandler = require('express-async-handler');
 const Ingredient = require('../models/Ingredient');
-const SoapBase   = require('../models/SoapBase');
-const SoapShape  = require('../models/SoapShape');
-const SoapColor  = require('../models/SoapColor');
+const SoapBase = require('../models/SoapBase');
+const SoapShape = require('../models/SoapShape');
+const SoapColor = require('../models/SoapColor');
+const Settings = require('../models/Settings');
 
 // @desc    Get full builder config from DB
 // @route   GET /api/custom-soap/config
 const getBuilderConfig = asyncHandler(async (req, res) => {
-  const [bases, shapes, colors, ingredients] = await Promise.all([
+  const [bases, shapes, colors, ingredients, settings] = await Promise.all([
     SoapBase.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }),
     SoapShape.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }),
     SoapColor.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }),
     Ingredient.find({ isActive: true }).populate('incompatibleWith', 'name').sort({ sortOrder: 1, name: 1 }),
+    Settings.findOne()
   ]);
 
-  const additives    = ingredients.filter(i => ['additive','exfoliant','clay','butter'].includes(i.type));
-  const essentialOils = ingredients.filter(i => ['essential_oil','fragrance'].includes(i.type));
+  const additives = ingredients.filter(i => ['additive', 'exfoliant', 'clay', 'butter'].includes(i.type));
+  const essentialOils = ingredients.filter(i => ['essential_oil', 'fragrance'].includes(i.type));
 
   res.json({
     success: true,
-    config: { bases, shapes, colors, additives, essentialOils },
+    config: { bases, shapes, colors, additives, essentialOils, builderSteps: settings?.builderSteps || [] },
   });
 });
 
@@ -87,21 +89,21 @@ const calculatePrice = asyncHandler(async (req, res) => {
   ]);
 
   const ingredientExtra = ingredientDocs.reduce((s, i) => s + (i.priceAdd || 0), 0);
-  const oilExtra        = oilDocs.reduce((s, o) => s + (o.priceAdd || 0), 0);
-  const colorExtra      = colorDoc?.priceAdd || 0;
-  const shapeExtra      = shapeDoc?.priceAdd || 0;
-  const giftExtra       = isGift ? 50 : 0;
-  const total           = base.price + ingredientExtra + oilExtra + colorExtra + shapeExtra + giftExtra;
+  const oilExtra = oilDocs.reduce((s, o) => s + (o.priceAdd || 0), 0);
+  const colorExtra = colorDoc?.priceAdd || 0;
+  const shapeExtra = shapeDoc?.priceAdd || 0;
+  const giftExtra = isGift ? 50 : 0;
+  const total = base.price + ingredientExtra + oilExtra + colorExtra + shapeExtra + giftExtra;
 
   res.json({
     success: true,
     breakdown: {
-      base:         base.price,
-      ingredients:  ingredientExtra,
+      base: base.price,
+      ingredients: ingredientExtra,
       essentialOils: oilExtra,
-      color:        colorExtra,
-      shape:        shapeExtra,
-      gift:         giftExtra,
+      color: colorExtra,
+      shape: shapeExtra,
+      gift: giftExtra,
       total,
     },
   });

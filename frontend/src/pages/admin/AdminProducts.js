@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { FiPlus, FiEdit2, FiTrash2, FiSearch, FiToggleLeft, FiToggleRight } from 'react-icons/fi';
-import { productAPI } from '../../services/api';
+import { FiPlus, FiEdit2, FiTrash2, FiSearch, FiToggleLeft, FiToggleRight, FiDownload } from 'react-icons/fi';
+import { productAPI, adminAPI } from '../../services/api';
 import AdminLayout from '../../components/admin/AdminLayout';
 import toast from 'react-hot-toast';
 
@@ -46,9 +46,25 @@ const AdminProducts = () => {
     }
   };
 
+  const handleExport = async () => {
+    try {
+      const toastId = toast.loading('Generating Products report...');
+      const res = await adminAPI.getProductsReport();
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `products_report_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      toast.success('Report downloaded successfully!', { id: toastId });
+    } catch (err) {
+      toast.error('Failed to download report');
+    }
+  };
+
   return (
     <AdminLayout title="Products">
-      {/* Toolbar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div className="relative flex-1 max-w-sm">
           <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
@@ -59,9 +75,14 @@ const AdminProducts = () => {
             className="input-field pl-10 py-2.5 text-sm"
           />
         </div>
-        <Link to="/admin/products/new" className="btn-primary flex items-center gap-2 text-sm py-2.5">
-          <FiPlus size={15} /> Add Product
-        </Link>
+        <div className="flex items-center gap-3">
+          <button onClick={handleExport} className="flex items-center gap-2 px-4 py-2 border border-gray-200 shadow-sm rounded-xl text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors whitespace-nowrap">
+            <FiDownload size={14} className="text-gray-500" /> Export CSV
+          </button>
+          <Link to="/admin/products/new" className="btn-primary flex items-center gap-2 text-sm py-2.5">
+            <FiPlus size={15} /> Add Product
+          </Link>
+        </div>
       </div>
 
       {/* Table */}

@@ -12,9 +12,12 @@ import ShopPage from './pages/shop/ShopPage';
 import ProductDetailPage from './pages/shop/ProductDetailPage';
 import CustomBuilderPage from './pages/builder/CustomBuilderPage';
 import RecommendationPage from './pages/shop/RecommendationPage';
+import AboutPage from './pages/AboutPage';
+import SupportPage from './pages/SupportPage';
 import CartPage from './pages/shop/CartPage';
 import CheckoutPage from './pages/shop/CheckoutPage';
 import OrderSuccessPage from './pages/shop/OrderSuccessPage';
+import PolicyPage from './pages/shop/PolicyPage';
 
 // Auth pages
 import LoginPage from './pages/auth/LoginPage';
@@ -26,6 +29,7 @@ import ProfilePage from './pages/ProfilePage';
 import OrdersPage from './pages/OrdersPage';
 import OrderDetailPage from './pages/OrderDetailPage';
 import WishlistPage from './pages/WishlistPage';
+import InboxPage from './pages/InboxPage';
 
 // Admin pages
 import AdminDashboard from './pages/admin/AdminDashboard';
@@ -36,6 +40,8 @@ import AdminIngredients from './pages/admin/AdminIngredients';
 import AdminProductForm from './pages/admin/AdminProductForm';
 import AdminBuilderOptions from './pages/admin/AdminBuilderOptions';
 import AdminReviews from './pages/admin/AdminReviews';
+import AdminSettings from './pages/admin/AdminSettings';
+import AdminSupport from './pages/admin/AdminSupport';
 
 // ─── Route Guards ─────────────────────────────────────────────────────────────
 
@@ -82,6 +88,9 @@ export default function App() {
       <Route path="/shop/:id"       element={<WithLayout><ProductDetailPage /></WithLayout>} />
       <Route path="/custom-builder" element={<WithLayout><CustomBuilderPage /></WithLayout>} />
       <Route path="/skin-quiz"      element={<WithLayout><RecommendationPage /></WithLayout>} />
+      <Route path="/about"          element={<WithLayout><AboutPage /></WithLayout>} />
+      <Route path="/support"        element={<WithLayout><SupportPage /></WithLayout>} />
+      <Route path="/policy"         element={<WithLayout><PolicyPage /></WithLayout>} />
 
       {/* Auth (no layout) */}
       <Route path="/login"           element={<PublicRoute><LoginPage /></PublicRoute>} />
@@ -96,6 +105,7 @@ export default function App() {
       <Route path="/orders"                 element={<ProtectedRoute><WithLayout><OrdersPage /></WithLayout></ProtectedRoute>} />
       <Route path="/orders/:id"             element={<ProtectedRoute><WithLayout><OrderDetailPage /></WithLayout></ProtectedRoute>} />
       <Route path="/wishlist"               element={<ProtectedRoute><WithLayout><WishlistPage /></WithLayout></ProtectedRoute>} />
+      <Route path="/inbox"                  element={<ProtectedRoute><WithLayout><InboxPage /></WithLayout></ProtectedRoute>} />
 
       {/* Admin pages — each page renders its own AdminLayout with sidebar */}
       <Route path="/admin"                   element={<AdminRoute><AdminDashboard /></AdminRoute>} />
@@ -105,8 +115,10 @@ export default function App() {
       <Route path="/admin/orders"            element={<AdminRoute><AdminOrders /></AdminRoute>} />
       <Route path="/admin/users"             element={<AdminRoute><AdminUsers /></AdminRoute>} />
       <Route path="/admin/reviews"           element={<AdminRoute><AdminReviews /></AdminRoute>} />
+      <Route path="/admin/settings"          element={<AdminRoute><AdminSettings /></AdminRoute>} />
       <Route path="/admin/ingredients"       element={<AdminRoute><AdminIngredients /></AdminRoute>} />
       <Route path="/admin/builder"           element={<AdminRoute><AdminBuilderOptions /></AdminRoute>} />
+      <Route path="/admin/support"           element={<AdminRoute><AdminSupport /></AdminRoute>} />
 
       {/* Catch-all */}
       <Route path="*" element={<Navigate to="/" replace />} />

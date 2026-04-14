@@ -1,15 +1,15 @@
 // ProfilePage.js
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { FiUser, FiMail, FiPhone, FiSave, FiStar, FiEdit2, FiTrash2, FiDroplet, FiFeather, FiBox, FiCheck } from 'react-icons/fi';
-import { authAPI, productAPI, orderAPI } from '../services/api';
+import { FiUser, FiMail, FiPhone, FiSave, FiStar, FiEdit2, FiTrash2, FiDroplet, FiFeather, FiBox, FiCheck, FiInbox } from 'react-icons/fi';
+import { authAPI, productAPI, orderAPI, messageAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
 import StarRating from '../components/common/StarRating';
 import toast from 'react-hot-toast';
 
 const ProfilePage = () => {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, unreadMessages, updateUnreadMessages } = useAuth();
   const [form, setForm] = useState({ name: user?.name || '', phone: user?.phone || '' });
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
@@ -19,7 +19,12 @@ const ProfilePage = () => {
   const [loadingCustomSoaps, setLoadingCustomSoaps] = useState(false);
   const [editingNameId, setEditingNameId] = useState(null);
   const [tempName, setTempName] = useState('');
+  const [messages, setMessages] = useState([]);
   const navigate = useNavigate();
+
+  React.useEffect(() => {
+    fetchMessages();
+  }, []);
 
   React.useEffect(() => {
     if (activeTab === 'reviews') {
@@ -28,6 +33,14 @@ const ProfilePage = () => {
       fetchCustomSoaps();
     }
   }, [activeTab]);
+
+  const fetchMessages = async () => {
+    try {
+      const res = await messageAPI.getMy();
+      setMessages(res.data.messages || []);
+      updateUnreadMessages(res.data.unreadCount || 0);
+    } catch (err) {}
+  };
 
   const fetchReviews = async () => {
     setLoadingReviews(true);
@@ -92,61 +105,69 @@ const ProfilePage = () => {
     <div className="pt-24 pb-20 min-h-screen bg-gray-50">
       <div className="page-container max-w-3xl">
         <h1 className="font-display text-3xl font-bold text-gray-900 mb-8">My Account</h1>
-        
-        <div className="flex gap-2 mb-6">
+
+        <div className="flex gap-2 mb-6 overflow-x-auto pb-2 scrollbar-hide">
           <button onClick={() => setActiveTab('profile')} className={`px-5 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'profile' ? 'bg-rose-500 text-white' : 'bg-white text-gray-600 hover:bg-rose-50'} shadow-sm`}>
             Profile Details
           </button>
           <button onClick={() => setActiveTab('reviews')} className={`px-5 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'reviews' ? 'bg-rose-500 text-white' : 'bg-white text-gray-600 hover:bg-rose-50'} shadow-sm`}>
             My Reviews
           </button>
-          <button onClick={() => setActiveTab('custom-soaps')} className={`px-5 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'custom-soaps' ? 'bg-rose-500 text-white' : 'bg-white text-gray-600 hover:bg-rose-50'} shadow-sm`}>
+          <button onClick={() => setActiveTab('custom-soaps')} className={`px-5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'custom-soaps' ? 'bg-rose-500 text-white' : 'bg-white text-gray-600 hover:bg-rose-50'} shadow-sm`}>
             My Soaps
+          </button>
+          <button onClick={() => setActiveTab('inbox')} className={`px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 whitespace-nowrap ${activeTab === 'inbox' ? 'bg-rose-500 text-white' : 'bg-white text-gray-600 hover:bg-rose-50'} shadow-sm`}>
+            <FiInbox /> Inbox
+            {unreadMessages > 0 && (
+              <span className="w-5 h-5 bg-red-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold">
+                {unreadMessages}
+              </span>
+            )}
           </button>
         </div>
 
         {activeTab === 'profile' && (
           <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100">
-          <div className="flex items-center gap-5 mb-8 pb-8 border-b border-gray-100">
-            <div className="w-20 h-20 bg-rose-100 rounded-full flex items-center justify-center text-3xl font-bold text-rose-500">
-              {user?.name?.[0]?.toUpperCase()}
+            <div className="flex items-center gap-5 mb-8 pb-8 border-b border-gray-100">
+              <div className="w-20 h-20 bg-rose-100 rounded-full flex items-center justify-center text-3xl font-bold text-rose-500">
+                {user?.name?.[0]?.toUpperCase()}
+              </div>
+              <div>
+                <h2 className="font-display text-xl font-bold text-gray-900">{user?.name}</h2>
+                <p className="text-gray-400 text-sm">{user?.email}</p>
+                <span className="badge bg-rose-50 text-rose-600 mt-1 capitalize">{user?.role}</span>
+              </div>
             </div>
-            <div>
-              <h2 className="font-display text-xl font-bold text-gray-900">{user?.name}</h2>
-              <p className="text-gray-400 text-sm">{user?.email}</p>
-              <span className="badge bg-rose-50 text-rose-600 mt-1 capitalize">{user?.role}</span>
-            </div>
-          </div>
 
-          <form onSubmit={handleSave} className="space-y-5">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Full Name</label>
-              <div className="relative">
-                <FiUser className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
-                <input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
-                  className="input-field pl-11" placeholder="Your name" />
+            <form onSubmit={handleSave} className="space-y-5">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Full Name</label>
+                <div className="relative">
+                  <FiUser className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
+                  <input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
+                    className="input-field pl-11" placeholder="Your name" />
+                </div>
               </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
-              <div className="relative">
-                <FiMail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
-                <input value={user?.email} className="input-field pl-11 bg-gray-50 text-gray-400" disabled />
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
+                <div className="relative">
+                  <FiMail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
+                  <input value={user?.email} className="input-field pl-11 bg-gray-50 text-gray-400" disabled />
+                </div>
               </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone</label>
-              <div className="relative">
-                <FiPhone className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
-                <input value={form.phone} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))}
-                  className="input-field pl-11" placeholder="10-digit phone" />
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone</label>
+                <div className="relative">
+                  <FiPhone className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
+                  <input value={form.phone} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))}
+                    className="input-field pl-11" placeholder="10-digit phone" />
+                </div>
               </div>
-            </div>
-            <button type="submit" disabled={loading} className="btn-primary flex items-center gap-2">
-              <FiSave size={15} /> {loading ? 'Saving...' : 'Save Changes'}
-            </button>
-          </form>
-        </div>
+              <button type="submit" disabled={loading} className="btn-primary flex items-center gap-2">
+                <FiSave size={15} /> {loading ? 'Saving...' : 'Save Changes'}
+              </button>
+            </form>
+          </div>
         )}
 
         {activeTab === 'reviews' && (
@@ -209,7 +230,7 @@ const ProfilePage = () => {
                 {customSoaps.map((soap) => (
                   <div key={soap._id} className="group flex flex-col bg-white rounded-3xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-100 relative">
                     <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-rose-300 to-amber-300"></div>
-                    
+
                     <div className="p-6 flex-1 flex flex-col">
                       <div className="flex items-start justify-between mb-5 relative">
                         <div className="flex items-center gap-3 pr-10 w-full">
@@ -218,19 +239,19 @@ const ProfilePage = () => {
                           </div>
                           <div className="flex-1 min-w-0">
                             {editingNameId === soap._id ? (
-                               <div className="flex items-center gap-1.5 w-full">
-                                 <input autoFocus value={tempName} onChange={e=>setTempName(e.target.value)} onBlur={() => handleRenameSoap(soap)} onKeyDown={(e) => e.key === 'Enter' && handleRenameSoap(soap)} className="input-field py-1 px-3 text-sm flex-1 font-display font-medium text-gray-900 border-rose-200 bg-white shadow-inner" />
-                                 <button onMouseDown={(e) => e.preventDefault()} onClick={() => handleRenameSoap(soap)} className="p-1.5 bg-rose-500 text-white rounded-lg hover:bg-rose-600"><FiCheck/></button>
-                               </div>
+                              <div className="flex items-center gap-1.5 w-full">
+                                <input autoFocus value={tempName} onChange={e => setTempName(e.target.value)} onBlur={() => handleRenameSoap(soap)} onKeyDown={(e) => e.key === 'Enter' && handleRenameSoap(soap)} className="input-field py-1 px-3 text-sm flex-1 font-display font-medium text-gray-900 border-rose-200 bg-white shadow-inner" />
+                                <button onMouseDown={(e) => e.preventDefault()} onClick={() => handleRenameSoap(soap)} className="p-1.5 bg-rose-500 text-white rounded-lg hover:bg-rose-600"><FiCheck /></button>
+                              </div>
                             ) : (
-                               <div className="flex items-center group/edit">
-                                  <h4 className="font-display font-bold text-xl text-gray-900 group-hover:text-rose-600 transition-colors truncate">
-                                    {soap.recipeName || `Custom ${soap.shape || 'Soap'}`}
-                                  </h4>
-                                  <button onClick={() => { setEditingNameId(soap._id); setTempName(soap.recipeName || `Custom ${soap.shape || 'Soap'}`); }} className="ml-2 text-gray-300 hover:text-rose-500 opacity-0 group-hover/edit:opacity-100 transition-opacity p-1">
-                                    <FiEdit2 size={13}/>
-                                  </button>
-                               </div>
+                              <div className="flex items-center group/edit">
+                                <h4 className="font-display font-bold text-xl text-gray-900 group-hover:text-rose-600 transition-colors truncate">
+                                  {soap.recipeName || `Custom ${soap.shape || 'Soap'}`}
+                                </h4>
+                                <button onClick={() => { setEditingNameId(soap._id); setTempName(soap.recipeName || `Custom ${soap.shape || 'Soap'}`); }} className="ml-2 text-gray-300 hover:text-rose-500 opacity-0 group-hover/edit:opacity-100 transition-opacity p-1">
+                                  <FiEdit2 size={13} />
+                                </button>
+                              </div>
                             )}
                             <div className="flex items-center gap-2 mt-0.5">
                               <span className="text-xs font-medium text-gray-400">Ordered {new Date(soap.orderedAt).toLocaleDateString()}</span>
@@ -238,8 +259,8 @@ const ProfilePage = () => {
                             </div>
                           </div>
                         </div>
-                        
-                        <button 
+
+                        <button
                           onClick={() => navigate('/custom-builder', { state: { editConfig: soap } })}
                           title="Load to Builder"
                           className="absolute top-0 right-0 w-8 h-8 rounded-full bg-gray-50 border border-gray-100 text-gray-500 flex items-center justify-center hover:bg-rose-500 hover:border-rose-500 hover:text-white transition-all shadow-sm"
@@ -296,6 +317,37 @@ const ProfilePage = () => {
                   </div>
                 ))}
               </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'inbox' && (
+          <div className="space-y-4">
+            {messages.length === 0 ? (
+              <div className="bg-white rounded-2xl p-10 text-center shadow-sm border border-gray-100">
+                <FiInbox className="mx-auto text-gray-300 mb-3" size={32} />
+                <h3 className="text-gray-900 font-medium mb-1">Your Inbox is Empty</h3>
+                <p className="text-gray-500 text-sm">You have no messages at this time.</p>
+              </div>
+            ) : (
+              messages.map(m => (
+                <div key={m._id} className={`bg-white rounded-2xl p-6 shadow-sm border ${m.isRead ? 'border-gray-100' : 'border-rose-200 bg-rose-50/30'}`}>
+                  <div className="flex justify-between items-start mb-2">
+                    <h4 className={`font-display font-semibold ${m.isRead ? 'text-gray-900' : 'text-rose-600'}`}>{m.subject}</h4>
+                    <span className="text-xs text-gray-400">{new Date(m.createdAt).toLocaleDateString()}</span>
+                  </div>
+                  <p className="text-sm text-gray-600 whitespace-pre-wrap leading-relaxed">{m.body}</p>
+                  {!m.isRead && (
+                    <button onClick={async () => {
+                      await messageAPI.markAsRead(m._id);
+                      setMessages(prev => prev.map(msg => msg._id === m._id ? { ...msg, isRead: true } : msg));
+                      updateUnreadMessages(Math.max(0, unreadMessages - 1));
+                    }} className="mt-4 text-xs font-bold text-rose-500 hover:text-rose-600 flex items-center gap-1 bg-white border border-rose-100 px-3 py-1.5 rounded-lg shadow-sm">
+                      <FiCheck size={14} /> Mark as read
+                    </button>
+                  )}
+                </div>
+              ))
             )}
           </div>
         )}

@@ -4,6 +4,7 @@ import { FiPlus, FiTrash2, FiEdit2, FiX, FiSave, FiLink } from 'react-icons/fi';
 import API, { ingredientAPI } from '../../services/api';
 import AdminLayout from '../../components/admin/AdminLayout';
 import toast from 'react-hot-toast';
+import ImageCropperModal from '../../components/admin/ImageCropperModal';
 
 const TYPE_COLORS = {
   additive: 'bg-green-50 text-green-700',
@@ -33,6 +34,27 @@ const AdminIngredients = () => {
   const [form, setForm] = useState(emptyForm);
   const [incompatModal, setIncompatModal] = useState(null); // ingredient being edited for incompats
   const [selectedIncompat, setSelectedIncompat] = useState([]);
+  const [cropConfig, setCropConfig] = useState(null);
+
+  const handleImageCrop = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setCropConfig({
+      imageFile: file,
+      aspectRatio: 1,
+      onCrop: async (croppedFile) => {
+        setCropConfig(null);
+        const fd = new FormData(); fd.append('image', croppedFile);
+        try {
+          const { data: resData } = await API.post('/upload', fd, { headers: { 'Content-Type': 'multipart/form-data'} });
+          setForm(p => ({ ...p, image: resData.url }));
+          toast.success('Image uploaded');
+        } catch(err) { toast.error('Upload failed'); }
+      },
+      onCancel: () => setCropConfig(null)
+    });
+    e.target.value = null;
+  };
 
   const fetch = async () => {
     setLoading(true);
@@ -219,14 +241,7 @@ const AdminIngredients = () => {
                 <div>
                   <label className="text-xs font-medium text-gray-600 mb-1 block">Image</label>
                   <div className="flex items-center gap-3">
-                    <input type="file" accept="image/*" className="text-xs" onChange={async e => {
-                      if (!e.target.files[0]) return;
-                      const fd = new FormData(); fd.append('image', e.target.files[0]);
-                      try {
-                        const { data: resData } = await API.post('/upload', fd, { headers: { 'Content-Type': 'multipart/form-data'} });
-                        setForm(p => ({ ...p, image: resData.url }));
-                      } catch(err) { toast.error('Upload failed'); }
-                    }}/>
+                    <input type="file" accept="image/*" className="text-xs" onChange={handleImageCrop}/>
                     {form.image && <img src={form.image} alt="preview" className="w-10 h-10 object-cover rounded shadow-sm border border-gray-200" />}
                   </div>
                 </div>
@@ -324,6 +339,8 @@ const AdminIngredients = () => {
           </div>
         )}
       </AnimatePresence>
+      
+      {cropConfig && <ImageCropperModal {...cropConfig} />}
     </AdminLayout>
   );
 };

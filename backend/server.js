@@ -17,6 +17,9 @@ const paymentRoutes = require('./routes/paymentRoutes');
 const ingredientRoutes = require('./routes/ingredientRoutes');
 const builderAdminRoutes = require('./routes/builderAdminRoutes');
 const uploadRoutes = require('./routes/uploadRoutes');
+const settingsRoutes = require('./routes/settingsRoutes');
+const supportRoutes = require('./routes/supportRoutes');
+const messageRoutes = require('./routes/messageRoutes');
 const { errorHandler, notFound } = require('./middleware/errorMiddleware');
 const path = require('path');
 
@@ -58,6 +61,9 @@ app.use('/api/payment', paymentRoutes);
 app.use('/api/ingredients', ingredientRoutes);
 app.use('/api/builder-admin', builderAdminRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/settings', settingsRoutes);
+app.use('/api/support', supportRoutes);
+app.use('/api/messages', messageRoutes);
 
 // Serve uploads statically
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));

@@ -44,6 +44,8 @@ export const productAPI = {
   delete: (id) => API.delete(`/products/${id}`),
   getMyReviews: () => API.get('/products/my-reviews'),
   getAllReviews: () => API.get('/products/reviews'),
+  getFeaturedReviews: () => API.get('/products/reviews/featured'),
+  toggleFeaturedReview: (productId, reviewId) => API.put(`/products/${productId}/review/${reviewId}/feature`),
   deleteReview: (productId, reviewId) => API.delete(`/products/${productId}/review/${reviewId}`),
 };
 
@@ -89,9 +91,12 @@ export const paymentAPI = {
 };
 
 export const adminAPI = {
-  getDashboard: () => API.get('/admin/dashboard'),
+  getDashboard: (p) => API.get('/admin/dashboard', { params: p }),
   getUsers: (p) => API.get('/admin/users', { params: p }),
   deleteUser: (id) => API.delete(`/admin/users/${id}`),
+  getOrdersReport: () => API.get('/admin/reports/orders', { responseType: 'blob' }),
+  getProductsReport: () => API.get('/admin/reports/products', { responseType: 'blob' }),
+  getUsersReport: () => API.get('/admin/reports/users', { responseType: 'blob' }),
 };
 
 export const ingredientAPI = {
@@ -99,6 +104,30 @@ export const ingredientAPI = {
   create: (d) => API.post('/ingredients', d),
   update: (id, d) => API.put(`/ingredients/${id}`, d),
   delete: (id) => API.delete(`/ingredients/${id}`),
+};
+
+export const settingsAPI = {
+  get: () => API.get('/settings'),
+  update: (data) => API.put('/settings', data),
+};
+
+export const supportAPI = {
+  submit: (data) => API.post('/support', data),
+  getAll: (params) => API.get('/support', { params }), // Admin only
+  updateStatus: (id, payload) => API.put(`/support/${id}/status`, payload), // Admin only
+  delete: (id) => API.delete(`/support/${id}`), // Admin only
+};
+
+export const uploadAPI = {
+  uploadImage: (formData) => API.post('/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+};
+
+export const messageAPI = {
+  getMy: () => API.get('/messages/my'),
+  markAsRead: (id) => API.put(`/messages/${id}/read`),
+  delete: (id) => API.delete(`/messages/${id}`)
 };
 
 export default API;

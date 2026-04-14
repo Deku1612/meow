@@ -3,9 +3,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   FiHome, FiPackage, FiShoppingBag, FiUsers, FiSettings,
-  FiMenu, FiX, FiLogOut, FiDroplet, FiBarChart2, FiChevronRight, FiStar
+  FiMenu, FiX, FiLogOut, FiDroplet, FiBarChart2, FiChevronRight, FiStar, FiSliders, FiMessageSquare
 } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
+import { settingsAPI, supportAPI } from '../../services/api';
 
 const NAV_ITEMS = [
   { to: '/admin', label: 'Dashboard', icon: FiBarChart2, exact: true },
@@ -14,6 +15,8 @@ const NAV_ITEMS = [
   { to: '/admin/users', label: 'Users', icon: FiUsers },
   { to: '/admin/reviews', label: 'Reviews', icon: FiStar },
   // { to: '/admin/ingredients', label: 'Ingredients', icon: FiDroplet },
+  { to: '/admin/support',     label: 'Support Inbox', icon: FiMessageSquare },
+  { to: '/admin/settings',    label: 'Site Settings', icon: FiSliders },
   { to: '/admin/builder',     label: 'Builder Options', icon: FiSettings },
 ];
 
@@ -22,6 +25,26 @@ const AdminLayout = ({ children, title }) => {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  
+  const [openTicketsCount, setOpenTicketsCount] = useState(0);
+  const [branding, setBranding] = useState({
+    nameMain: 'Khushi',
+    nameSub: 'ENTERPRISE',
+    logoEmoji: '🧼',
+    logoImage: ''
+  });
+
+  React.useEffect(() => {
+    settingsAPI.get().then(res => {
+      if (res.data.settings?.branding) {
+        setBranding(res.data.settings.branding);
+      }
+    }).catch(() => {});
+
+    supportAPI.getAll({ status: 'open', limit: 1 }).then(res => {
+      setOpenTicketsCount(res.data.pagination.total || 0);
+    }).catch(() => {});
+  }, [location.pathname]);
 
   const handleLogout = () => { logout(); navigate('/login'); };
 
@@ -30,11 +53,15 @@ const AdminLayout = ({ children, title }) => {
       {/* Logo */}
       <div className="p-6 border-b border-white/10">
         <Link to="/admin" className="flex items-center gap-3">
-          <div className="w-9 h-9 bg-gradient-to-br from-rose-400 to-pink-600 rounded-xl flex items-center justify-center">
-            <span className="text-lg">🧼</span>
+          <div className="w-9 h-9 bg-gradient-to-br from-rose-400 to-pink-600 rounded-xl flex items-center justify-center overflow-hidden">
+            {branding.logoImage ? (
+              <img src={branding.logoImage} alt="Logo" className="w-full h-full object-cover" />
+            ) : (
+              <span className="text-lg">{branding.logoEmoji}</span>
+            )}
           </div>
           <div>
-            <div className="font-display font-bold text-white text-base leading-none">Khushi</div>
+            <div className="font-display font-bold text-white text-base leading-none">{branding.nameMain}</div>
             <div className="text-xs text-rose-400 tracking-wider">ADMIN PANEL</div>
           </div>
         </Link>
@@ -55,11 +82,20 @@ const AdminLayout = ({ children, title }) => {
                   : 'text-gray-400 hover:bg-white/5 hover:text-white'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <Icon size={17} />
-                <span className="font-medium text-sm">{label}</span>
+              <div className="flex items-center justify-between w-full">
+                <div className="flex items-center gap-3">
+                  <Icon size={17} />
+                  <span className="font-medium text-sm">{label}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {to === '/admin/support' && openTicketsCount > 0 && (
+                    <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                      {openTicketsCount}
+                    </span>
+                  )}
+                  {active && <FiChevronRight size={14} />}
+                </div>
               </div>
-              {active && <FiChevronRight size={14} />}
             </Link>
           );
         })}

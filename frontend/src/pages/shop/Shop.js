@@ -1,11 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { productAPI } from '../../services/api';
+import { productAPI, settingsAPI } from '../../services/api';
 import ProductCard from '../../components/common/ProductCard';
 import { SkeletonCard } from '../../components/common/LoadingSpinner';
-
-const CATEGORIES = ['all','handmade','herbal','luxury','organic','medicated','kids','custom'];
-const SKIN_TAGS = ['all','acne','dry_skin','oily_skin','sensitive','anti_aging','brightening','moisturizing','exfoliating'];
 const SORT_OPTIONS = [
   {value:'newest',label:'Newest First'},
   {value:'price_asc',label:'Price: Low to High'},
@@ -17,6 +14,7 @@ export default function Shop() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [config, setConfig] = useState({ productCategories: [], skinTags: [] });
   const [pagination, setPagination] = useState({});
   const [filters, setFilters] = useState({
     keyword: searchParams.get('keyword') || '',
@@ -32,9 +30,18 @@ export default function Shop() {
       const params = { ...filters, limit: 12 };
       if (params.category === 'all') delete params.category;
       if (params.skinTag === 'all') delete params.skinTag;
-      const { data } = await productAPI.getAll(params);
-      setProducts(data.products);
-      setPagination(data.pagination);
+      const [res, settingsRes] = await Promise.all([
+        productAPI.getAll(params),
+        settingsAPI.get()
+      ]);
+      setProducts(res.data.products);
+      setPagination(res.data.pagination);
+      if (settingsRes.data.settings) {
+        setConfig({
+          productCategories: settingsRes.data.settings.productCategories || [],
+          skinTags: settingsRes.data.settings.skinTags || []
+        });
+      }
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
   }, [filters]);
@@ -70,10 +77,14 @@ export default function Shop() {
             <div>
               <h3 className="font-semibold text-stone-600 mb-3 text-sm uppercase tracking-wider">Category</h3>
               <div className="flex flex-wrap lg:flex-col gap-2">
-                {CATEGORIES.map(cat => (
+                <button onClick={() => setFilter('category', 'all')}
+                  className={`text-sm px-3 py-2 rounded-xl text-left capitalize transition-all ${filters.category === 'all' ? 'bg-rose-400 text-white' : 'bg-white hover:bg-rose-50 text-stone-600 border border-rose-100'}`}>
+                  All Products
+                </button>
+                {config.productCategories.map(cat => (
                   <button key={cat} onClick={() => setFilter('category', cat)}
                     className={`text-sm px-3 py-2 rounded-xl text-left capitalize transition-all ${filters.category === cat ? 'bg-rose-400 text-white' : 'bg-white hover:bg-rose-50 text-stone-600 border border-rose-100'}`}>
-                    {cat === 'all' ? 'All Products' : cat}
+                    {cat.replace('_', ' ')}
                   </button>
                 ))}
               </div>
@@ -81,10 +92,14 @@ export default function Shop() {
             <div>
               <h3 className="font-semibold text-stone-600 mb-3 text-sm uppercase tracking-wider">Skin Concern</h3>
               <div className="flex flex-wrap lg:flex-col gap-2">
-                {SKIN_TAGS.map(tag => (
+                <button onClick={() => setFilter('skinTag', 'all')}
+                  className={`text-sm px-3 py-2 rounded-xl text-left capitalize transition-all ${filters.skinTag === 'all' ? 'bg-rose-400 text-white' : 'bg-white hover:bg-rose-50 text-stone-600 border border-rose-100'}`}>
+                  All Concerns
+                </button>
+                {config.skinTags.map(tag => (
                   <button key={tag} onClick={() => setFilter('skinTag', tag)}
                     className={`text-sm px-3 py-2 rounded-xl text-left capitalize transition-all ${filters.skinTag === tag ? 'bg-rose-400 text-white' : 'bg-white hover:bg-rose-50 text-stone-600 border border-rose-100'}`}>
-                    {tag === 'all' ? 'All Concerns' : tag.replace('_', ' ')}
+                    {tag.replace('_', ' ')}
                   </button>
                 ))}
               </div>

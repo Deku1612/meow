@@ -40,6 +40,7 @@ const getProducts = asyncHandler(async (req, res) => {
     price_desc: { price: -1 },
     rating: { rating: -1 },
     popular: { numReviews: -1 },
+    bestselling: { salesCount: -1 },
   };
   const sortBy = sortOptions[sort] || { createdAt: -1 };
 
@@ -178,6 +179,7 @@ const getAllReviews = asyncHandler(async (req, res) => {
         userName: '$reviews.name',
         rating: '$reviews.rating',
         comment: '$reviews.comment',
+        isFeatured: '$reviews.isFeatured',
         createdAt: '$reviews.createdAt',
       }
     },
@@ -236,7 +238,54 @@ const deleteProduct = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Product deleted' });
 });
 
+// @desc    Admin: Toggle featured review
+// @route   PUT /api/products/:productId/review/:reviewId/feature
+const toggleFeaturedReview = asyncHandler(async (req, res) => {
+  const { productId, reviewId } = req.params;
+  const product = await Product.findById(productId);
+
+  if (!product) {
+    res.status(404);
+    throw new Error('Product not found');
+  }
+
+  const review = product.reviews.id(reviewId);
+  if (!review) {
+    res.status(404);
+    throw new Error('Review not found');
+  }
+
+  review.isFeatured = !review.isFeatured;
+  await product.save();
+
+  res.json({ success: true, isFeatured: review.isFeatured, message: 'Review feature status updated' });
+});
+
+// @desc    Get featured reviews for homepage
+// @route   GET /api/products/reviews/featured
+const getFeaturedReviews = asyncHandler(async (req, res) => {
+  const reviews = await Product.aggregate([
+    { $unwind: '$reviews' },
+    { $match: { 'reviews.isFeatured': true } },
+    { $project: {
+        _id: 0,
+        product: '$_id',
+        productName: '$name',
+        reviewId: '$reviews._id',
+        user: '$reviews.user',
+        userName: '$reviews.name',
+        rating: '$reviews.rating',
+        comment: '$reviews.comment',
+        createdAt: '$reviews.createdAt',
+      }
+    },
+    { $sort: { createdAt: -1 } },
+    { $limit: 3 }
+  ]);
+  res.json({ success: true, reviews });
+});
+
 module.exports = {
   getProducts, getProduct, addReview, createProduct, updateProduct, deleteProduct,
-  getMyReviews, getAllReviews, deleteReview
+  getMyReviews, getAllReviews, deleteReview, toggleFeaturedReview, getFeaturedReviews
 };

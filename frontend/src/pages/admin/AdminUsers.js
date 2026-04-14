@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FiSearch, FiTrash2, FiUser, FiMail, FiPhone, FiPackage } from 'react-icons/fi';
+import { FiSearch, FiTrash2, FiUser, FiMail, FiPhone, FiPackage, FiDownload, FiSend, FiX } from 'react-icons/fi';
 import { adminAPI, orderAPI } from '../../services/api';
 import AdminLayout from '../../components/admin/AdminLayout';
 import toast from 'react-hot-toast';
@@ -38,6 +38,23 @@ const AdminUsers = () => {
     }
   };
 
+  const handleExport = async () => {
+    try {
+      const toastId = toast.loading('Generating Customers report...');
+      const res = await adminAPI.getUsersReport();
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `customers_report_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      toast.success('Report downloaded successfully!', { id: toastId });
+    } catch (err) {
+      toast.error('Failed to download report');
+    }
+  };
+
   const handleViewOrders = async (user) => {
     if (expandedUser === user._id) {
       setExpandedUser(null);
@@ -54,16 +71,20 @@ const AdminUsers = () => {
       setLoadingOrders(false);
     }
   };
-
   return (
     <AdminLayout title="Users">
-      <div className="flex items-center gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div className="relative flex-1 max-w-sm">
           <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
           <input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search by name or email..." className="input-field pl-10 py-2.5 text-sm" />
         </div>
-        <span className="text-sm text-gray-400">{pagination.total || 0} users</span>
+        <div className="flex items-center gap-4">
+          <button onClick={handleExport} className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 shadow-sm rounded-xl text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors whitespace-nowrap">
+            <FiDownload size={14} className="text-gray-500" /> Export CSV
+          </button>
+          <span className="text-sm text-gray-400">{pagination.total || 0} users</span>
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">

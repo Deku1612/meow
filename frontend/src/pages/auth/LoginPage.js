@@ -1,6 +1,6 @@
 // LoginPage.js
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FiMail, FiLock, FiEye, FiEyeOff } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
@@ -9,8 +9,10 @@ const LoginPage = () => {
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [agreedToPolicy, setAgreedToPolicy] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -18,7 +20,12 @@ const LoginPage = () => {
     const result = await login(form.email, form.password);
     setLoading(false);
     if (result.success) {
-      navigate(result.user.role === 'admin' ? '/admin' : '/');
+      if (result.user.role === 'admin') {
+        navigate('/admin');
+      } else {
+        const from = location.state?.from?.pathname ? (location.state.from.pathname + (location.state.from.search || '')) : '/';
+        navigate(from);
+      }
     }
   };
 
@@ -66,8 +73,14 @@ const LoginPage = () => {
                   </button>
                 </div>
               </div>
-              <div className="flex justify-end">
+              <div className="flex justify-end mb-2">
                 <Link to="/forgot-password" className="text-sm text-rose-500 hover:underline">Forgot password?</Link>
+              </div>
+              <div className="flex items-start gap-2 mb-4">
+                <input type="checkbox" required id="policy" checked={agreedToPolicy} onChange={e => setAgreedToPolicy(e.target.checked)} className="mt-1 w-4 h-4 text-rose-500 rounded border-gray-300 focus:ring-rose-500" />
+                <label htmlFor="policy" className="text-xs text-gray-500 leading-relaxed">
+                  I agree to Khushi Enterprise's <Link to="/policy" className="text-rose-500 hover:underline border-b border-transparent">Terms of Service and Privacy Policy</Link>.
+                </label>
               </div>
               <button type="submit" disabled={loading} className="btn-primary w-full py-3.5">
                 {loading ? <span className="flex items-center justify-center gap-2"><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Signing in...</span> : 'Sign In'}

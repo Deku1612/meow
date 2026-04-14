@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FiArrowRight, FiStar, FiShield, FiPackage, FiHeart } from 'react-icons/fi';
-import { productAPI } from '../services/api';
+import { productAPI, settingsAPI } from '../services/api';
 import ProductCard from '../components/common/ProductCard';
 import { ProductCardSkeleton } from '../components/common/LoadingSkeleton';
 
@@ -36,12 +36,48 @@ const fadeUp = {
 const HomePage = () => {
   const [featured, setFeatured] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [testimonials, setTestimonials] = useState(TESTIMONIALS);
+  const [heroStats, setHeroStats] = useState({ customers: '500+', recipes: '30+', rating: '4.9★' });
+  const [categories, setCategories] = useState(CATEGORIES);
+  const [heroImages, setHeroImages] = useState({
+    img1: 'https://images.unsplash.com/photo-1583248369069-9d91f1640fe6?w=300',
+    img2: 'https://images.unsplash.com/photo-1607006344380-b6775a0824a7?w=300',
+    img3: 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=300',
+    img4: 'https://images.unsplash.com/photo-1616394584738-fc6e612e71b9?w=300'
+  });
 
   useEffect(() => {
-    productAPI.getAll({ featured: 'true', limit: 4 })
+    productAPI.getAll({ sort: 'bestselling', limit: 4 })
       .then(res => setFeatured(res.data.products))
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoading(false));
+
+    productAPI.getFeaturedReviews()
+      .then(res => {
+        if (res.data.reviews && res.data.reviews.length > 0) {
+          setTestimonials(res.data.reviews.map(r => ({
+            name: r.userName,
+            city: 'Verified Buyer',
+            rating: r.rating,
+            text: r.comment
+          })));
+        }
+      })
+      .catch(() => { });
+
+    settingsAPI.get()
+      .then(res => {
+        if (res.data.settings?.heroStats) {
+          setHeroStats(res.data.settings.heroStats);
+        }
+        if (res.data.settings?.heroImages) {
+          setHeroImages(res.data.settings.heroImages);
+        }
+        if (res.data.settings?.categories && res.data.settings.categories.length > 0) {
+          setCategories(res.data.settings.categories);
+        }
+      })
+      .catch(() => { });
   }, []);
 
   return (
@@ -84,17 +120,17 @@ const HomePage = () => {
 
               <motion.div custom={4} variants={fadeUp} className="flex items-center gap-6 mt-10">
                 <div className="text-center">
-                  <div className="font-display font-bold text-2xl text-gray-900">500+</div>
+                  <div className="font-display font-bold text-2xl text-gray-900">{heroStats.customers}</div>
                   <div className="text-xs text-gray-400">Happy Customers</div>
                 </div>
                 <div className="w-px h-10 bg-gray-200" />
                 <div className="text-center">
-                  <div className="font-display font-bold text-2xl text-gray-900">30+</div>
+                  <div className="font-display font-bold text-2xl text-gray-900">{heroStats.recipes}</div>
                   <div className="text-xs text-gray-400">Unique Recipes</div>
                 </div>
                 <div className="w-px h-10 bg-gray-200" />
                 <div className="text-center">
-                  <div className="font-display font-bold text-2xl text-gray-900">4.9★</div>
+                  <div className="font-display font-bold text-2xl text-gray-900">{heroStats.rating}</div>
                   <div className="text-xs text-gray-400">Average Rating</div>
                 </div>
               </motion.div>
@@ -110,24 +146,28 @@ const HomePage = () => {
               <div className="relative w-[420px] h-[420px]">
                 <motion.div animate={{ y: [0, -15, 0] }} transition={{ repeat: Infinity, duration: 4, ease: 'easeInOut' }}
                   className="absolute top-0 left-0 w-52 h-52 rounded-3xl overflow-hidden shadow-2xl shadow-rose-200">
-                  <img src="https://images.unsplash.com/photo-1583248369069-9d91f1640fe6?w=300" alt="Rose soap" className="w-full h-full object-cover" />
+                  <img src={heroImages.img1} alt="Hero soap 1" className="w-full h-full object-cover" />
                 </motion.div>
                 <motion.div animate={{ y: [0, 12, 0] }} transition={{ repeat: Infinity, duration: 3.5, ease: 'easeInOut', delay: 0.5 }}
                   className="absolute top-0 right-0 w-44 h-44 rounded-3xl overflow-hidden shadow-xl shadow-pink-100">
-                  <img src="https://images.unsplash.com/photo-1607006344380-b6775a0824a7?w=300" alt="Charcoal soap" className="w-full h-full object-cover" />
+                  <img src={heroImages.img2} alt="Hero soap 2" className="w-full h-full object-cover" />
                 </motion.div>
                 <motion.div animate={{ y: [0, -10, 0] }} transition={{ repeat: Infinity, duration: 5, ease: 'easeInOut', delay: 1 }}
                   className="absolute bottom-0 left-8 w-48 h-48 rounded-3xl overflow-hidden shadow-xl shadow-amber-100">
-                  <img src="https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=300" alt="Goat milk soap" className="w-full h-full object-cover" />
+                  <img src={heroImages.img3} alt="Hero soap 3" className="w-full h-full object-cover" />
                 </motion.div>
                 <motion.div animate={{ y: [0, 14, 0] }} transition={{ repeat: Infinity, duration: 4.5, ease: 'easeInOut', delay: 0.8 }}
                   className="absolute bottom-4 right-0 w-44 h-44 rounded-3xl overflow-hidden shadow-xl">
-                  <img src="https://images.unsplash.com/photo-1616394584738-fc6e612e71b9?w=300" alt="Turmeric soap" className="w-full h-full object-cover" />
+                  <img src={heroImages.img4} alt="Hero soap 4" className="w-full h-full object-cover" />
                 </motion.div>
                 {/* Center badge */}
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 bg-white rounded-full shadow-xl flex flex-col items-center justify-center z-10">
-                  <span className="text-2xl">🧼</span>
-                  <span className="text-xs font-bold text-rose-500 mt-0.5">PURE</span>
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 bg-white rounded-full shadow-xl flex flex-col items-center justify-center z-10 overflow-hidden">
+                  {(heroImages.badgeEmoji && (heroImages.badgeEmoji.includes('/') || heroImages.badgeEmoji.includes('http'))) ? (
+                    <img src={heroImages.badgeEmoji} alt="Center Badge" className="w-10 h-10 object-contain mb-0.5" />
+                  ) : (
+                    <span className="text-2xl">{heroImages.badgeEmoji || '🧼'}</span>
+                  )}
+                  <span className="text-[10px] font-bold text-rose-500 mt-0.5 tracking-wider leading-none">{heroImages.badgeText || 'PURE'}</span>
                 </div>
               </div>
             </motion.div>
@@ -158,10 +198,11 @@ const HomePage = () => {
           <p className="section-subtitle">Find the perfect soap for your skin's unique needs</p>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-          {CATEGORIES.map((cat, i) => (
-            <motion.div key={cat.id} initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.07 }} viewport={{ once: true }}>
+          {categories.map((cat, i) => (
+            <motion.div key={cat.id || i} initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.07 }} viewport={{ once: true }}>
               <Link to={`/shop?category=${cat.id}`}
-                className={`flex flex-col items-center gap-3 p-5 rounded-2xl bg-gradient-to-br ${cat.color} border ${cat.border} hover:shadow-md transition-all hover:-translate-y-1 group`}>
+                className="flex flex-col items-center gap-3 p-5 rounded-2xl hover:shadow-md transition-all hover:-translate-y-1 group"
+                style={{ backgroundColor: cat.bgColor, border: `1px solid ${cat.borderColor || 'transparent'}` }}>
                 <span className="text-3xl group-hover:scale-110 transition-transform">{cat.emoji}</span>
                 <span className="text-sm font-semibold text-gray-700">{cat.label}</span>
               </Link>
@@ -232,7 +273,7 @@ const HomePage = () => {
             <p className="text-gray-400">Real stories from real people who love our soaps</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {TESTIMONIALS.map((t, i) => (
+            {testimonials.map((t, i) => (
               <motion.div key={i} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }} viewport={{ once: true }}
                 className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-6">
                 <div className="flex gap-1 mb-4">

@@ -47,4 +47,22 @@ const generateToken = (id) => {
   });
 };
 
-module.exports = { protect, adminOnly, generateToken };
+// Optional auth - verify JWT if present but don't fail if missing
+const optionalAuth = asyncHandler(async (req, res, next) => {
+  let token;
+  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+    token = req.headers.authorization.split(' ')[1];
+  }
+
+  if (token) {
+    try {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      req.user = await User.findById(decoded.id).select('-password');
+    } catch (error) {
+      // ignore invalid token for optional auth
+    }
+  }
+  next();
+});
+
+module.exports = { protect, adminOnly, generateToken, optionalAuth };

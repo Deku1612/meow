@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { FiMinus, FiPlus, FiShoppingCart, FiHeart, FiLink, FiTruck, FiShield, FiRefreshCw } from 'react-icons/fi';
+import { motion, AnimatePresence } from 'framer-motion';
+import { FiMinus, FiPlus, FiShoppingCart, FiHeart, FiLink, FiTruck, FiShield, FiRefreshCw, FiChevronLeft, FiChevronRight, FiX } from 'react-icons/fi';
 import { productAPI, authAPI } from '../../services/api';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
@@ -23,6 +23,7 @@ const ProductDetailPage = () => {
   const [submittingReview, setSubmittingReview] = useState(false);
   const [eligibilityError, setEligibilityError] = useState('');
   const [isEditingReview, setIsEditingReview] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -49,6 +50,7 @@ const ProductDetailPage = () => {
     try {
       const res = await authAPI.toggleWishlist(product._id);
       updateUser({ ...user, wishlist: res.data.wishlist });
+      toast.success(res.data.message || 'Wishlist updated');
     } catch (err) {
       toast.error('Failed to update wishlist');
     }
@@ -121,19 +123,43 @@ const ProductDetailPage = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mb-16">
           {/* Images */}
           <div>
-            <motion.div layoutId={`product-img-${product._id}`}
-              className="rounded-2xl overflow-hidden bg-gray-50 aspect-square mb-3">
-              <img
+            <div className="relative group rounded-2xl overflow-hidden bg-gray-50 aspect-square mb-3 cursor-zoom-in"
+                 onClick={() => setLightboxOpen(true)}>
+              <motion.img layoutId={`product-img-${product._id}`}
                 src={product.images?.[activeImg]?.url || 'https://via.placeholder.com/500'}
                 alt={product.name}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
-            </motion.div>
+              {/* Overlay number */}
+              {product.images?.length > 1 && (
+                <div className="absolute top-4 right-4 bg-white/80 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-semibold text-gray-700 shadow-sm pointer-events-none z-10">
+                  {activeImg + 1} / {product.images.length}
+                </div>
+              )}
+              {/* Prev Arrow */}
+              {product.images?.length > 1 && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); setActiveImg((prev) => (prev - 1 + product.images.length) % product.images.length); }}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 backdrop-blur-md rounded-full flex items-center justify-center text-gray-700 hover:bg-white shadow-sm opacity-0 group-hover:opacity-100 transition-all hover:scale-110 z-10"
+                >
+                  <FiChevronLeft size={20} />
+                </button>
+              )}
+              {/* Next Arrow */}
+              {product.images?.length > 1 && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); setActiveImg((prev) => (prev + 1) % product.images.length); }}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 backdrop-blur-md rounded-full flex items-center justify-center text-gray-700 hover:bg-white shadow-sm opacity-0 group-hover:opacity-100 transition-all hover:scale-110 z-10"
+                >
+                  <FiChevronRight size={20} />
+                </button>
+              )}
+            </div>
             {product.images?.length > 1 && (
-              <div className="flex gap-2">
+              <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
                 {product.images.map((img, i) => (
                   <button key={i} onClick={() => setActiveImg(i)}
-                    className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-colors ${
+                    className={`shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-colors ${
                       activeImg === i ? 'border-rose-400' : 'border-transparent'
                     }`}>
                     <img src={img.url} alt="" className="w-full h-full object-cover" />
@@ -398,6 +424,51 @@ const ProductDetailPage = () => {
             </div>
           </div>
         )}
+
+        {/* Lightbox Modal */}
+        <AnimatePresence>
+          {lightboxOpen && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-sm p-4" onClick={() => setLightboxOpen(false)}>
+              <button 
+                onClick={() => setLightboxOpen(false)}
+                className="absolute top-6 right-6 text-white/70 hover:text-white transition-colors p-2 z-10 hover:bg-white/10 rounded-full"
+              >
+                <FiX size={32} />
+              </button>
+              
+              <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} 
+                className="relative w-full max-w-5xl h-full max-h-[85vh] flex items-center justify-center" onClick={e => e.stopPropagation()}>
+                <img 
+                  src={product.images?.[activeImg]?.url || 'https://via.placeholder.com/500'} 
+                  alt={product.name}
+                  className="max-w-full max-h-full object-contain"
+                />
+                
+                {product.images?.length > 1 && (
+                  <>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setActiveImg((prev) => (prev - 1 + product.images.length) % product.images.length); }}
+                      className="absolute left-0 md:left-4 top-1/2 -translate-y-1/2 w-12 h-12 bg-white/10 hover:bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white transition-colors"
+                    >
+                      <FiChevronLeft size={28} />
+                    </button>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setActiveImg((prev) => (prev + 1) % product.images.length); }}
+                      className="absolute right-0 md:right-4 top-1/2 -translate-y-1/2 w-12 h-12 bg-white/10 hover:bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white transition-colors"
+                    >
+                      <FiChevronRight size={28} />
+                    </button>
+                    
+                    <div className="absolute bottom-[-40px] left-1/2 -translate-x-1/2 text-white/50 text-sm tracking-widest font-medium">
+                      {activeImg + 1} / {product.images.length}
+                    </div>
+                  </>
+                )}
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+
       </div>
     </div>
   );

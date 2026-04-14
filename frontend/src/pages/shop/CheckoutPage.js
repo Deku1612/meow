@@ -13,6 +13,7 @@ const CheckoutPage = () => {
   const [loading, setLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('cod');
   const [address, setAddress] = useState({ fullName: '', phone: '', street: '', city: '', state: '', pincode: '' });
+  const [agreedToPolicy, setAgreedToPolicy] = useState(false);
 
   const shippingPrice = cartSubtotal > 499 ? 0 : 50;
   const taxPrice = Math.round(cartSubtotal * 0.05);
@@ -151,7 +152,7 @@ const CheckoutPage = () => {
                 </div>
 
                 {/* Address summary */}
-                <div className="bg-gray-50 rounded-xl p-4 mb-6">
+                <div className="bg-gray-50 rounded-xl p-4 mb-4">
                   <div className="flex justify-between items-start">
                     <div>
                       <div className="font-semibold text-gray-800 text-sm">{address.fullName}</div>
@@ -162,9 +163,16 @@ const CheckoutPage = () => {
                   </div>
                 </div>
 
+                <div className="flex items-start gap-2 mb-6 bg-rose-50/50 p-3 rounded-xl border border-rose-100">
+                  <input type="checkbox" id="policy" checked={agreedToPolicy} onChange={e => setAgreedToPolicy(e.target.checked)} className="mt-0.5 w-4 h-4 text-rose-500 rounded border-gray-300 focus:ring-rose-500 cursor-pointer" />
+                  <label htmlFor="policy" className="text-xs text-gray-600 leading-relaxed cursor-pointer">
+                    I agree to Khushi Enterprise's <span onClick={() => window.open('/policy', '_blank')} className="text-rose-500 hover:underline">Terms of Service, Privacy Policy, and Return Policy</span>.
+                  </label>
+                </div>
+
                 <div className="flex gap-3">
                   <button onClick={() => setStep(1)} className="btn-outline flex-1">Back</button>
-                  <button onClick={handlePlaceOrder} disabled={loading} className="btn-primary flex-1 flex items-center justify-center gap-2">
+                  <button onClick={handlePlaceOrder} disabled={loading || !agreedToPolicy} className="btn-primary flex-1 flex items-center justify-center gap-2">
                     {loading ? (
                       <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Processing...</>
                     ) : (

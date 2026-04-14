@@ -19,6 +19,7 @@ export default function Footer() {
               <Link to="/shop" className="hover:text-white transition-colors">Shop</Link>
               <Link to="/build" className="hover:text-white transition-colors">Build Custom Soap</Link>
               <Link to="/recommend" className="hover:text-white transition-colors">Skin Quiz</Link>
+              <Link to="/support" className="hover:text-white transition-colors">Help & Support</Link>
             </div>
           </div>
           <div>
@@ -27,6 +28,7 @@ export default function Footer() {
               <Link to="/login" className="hover:text-white transition-colors">Login / Register</Link>
               <Link to="/orders" className="hover:text-white transition-colors">My Orders</Link>
               <Link to="/profile" className="hover:text-white transition-colors">Profile</Link>
+              <Link to="/policy" className="hover:text-white transition-colors">Legal & Policies</Link>
             </div>
           </div>
           <div>

@@ -12,6 +12,7 @@ const RegisterPage = () => {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirmPassword: '' });
+  const [agreedToPolicy, setAgreedToPolicy] = useState(false);
   const { loginDirect } = useAuth();
   const navigate = useNavigate();
 
@@ -96,6 +97,12 @@ const RegisterPage = () => {
                         </div>
                       </div>
                     ))}
+                    <div className="flex items-start gap-2 pt-2 mb-2">
+                      <input type="checkbox" required id="policy" checked={agreedToPolicy} onChange={e => setAgreedToPolicy(e.target.checked)} className="mt-1 w-4 h-4 text-rose-500 rounded border-gray-300 focus:ring-rose-500" />
+                      <label htmlFor="policy" className="text-xs text-gray-500 leading-relaxed">
+                        I agree to Khushi Enterprise's <Link to="/policy" className="text-rose-500 hover:underline">Terms of Service and Privacy Policy</Link>.
+                      </label>
+                    </div>
                     <button type="submit" disabled={loading} className="btn-primary w-full py-3.5 mt-2">
                       {loading ? 'Creating account...' : 'Create Account'}
                     </button>

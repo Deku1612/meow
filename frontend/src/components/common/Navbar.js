@@ -5,24 +5,39 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import {
   FiShoppingCart, FiMenu, FiX, FiHeart,
-  FiUser, FiPackage, FiSettings, FiLogOut
+  FiUser, FiPackage, FiSettings, FiLogOut, FiBell, FiMessageSquare
 } from 'react-icons/fi';
+import { settingsAPI, messageAPI } from '../../services/api';
 
 export default function Navbar() {
-  const { user, isAuthenticated, isAdmin, logout } = useAuth();
+  const { user, isAuthenticated, isAdmin, logout, unreadMessages } = useAuth();
   const { cartCount } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const profileDropdownRef = useRef(null);
+  const notifDropdownRef = useRef(null);
+  
+  const [messages, setMessages] = useState([]);
+  
+  const [branding, setBranding] = useState({
+    nameMain: 'Khushi',
+    nameSub: 'ENTERPRISE',
+    logoEmoji: '🧼',
+    logoImage: ''
+  });
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
     const handleClickOutside = (event) => {
       if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target)) {
         setProfileOpen(false);
+      }
+      if (notifDropdownRef.current && !notifDropdownRef.current.contains(event.target)) {
+        setNotificationsOpen(false);
       }
     };
     window.addEventListener('scroll', onScroll);
@@ -33,14 +48,66 @@ export default function Navbar() {
     };
   }, []);
 
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetchMessages();
+    }
+  }, [isAuthenticated]);
+
+  const fetchMessages = async () => {
+    try {
+      const res = await messageAPI.getMy();
+      let msgs = res.data.messages || [];
+      // Optimistically hide the red dot race condition when landing on inbox
+      if (location.pathname === '/inbox') {
+        msgs = msgs.map(m => ({ ...m, isRead: true }));
+      }
+      setMessages(msgs);
+    } catch (e) {}
+  };
+
+  const handleMarkAsRead = async (e, id) => {
+    e?.stopPropagation();
+    try {
+      await messageAPI.markAsRead(id);
+      setMessages(prev => prev.map(m => m._id === id ? { ...m, isRead: true } : m));
+    } catch (e) {}
+  };
+
+  const handleBellClick = () => {
+    const isOpening = !notificationsOpen;
+    setNotificationsOpen(isOpening);
+    
+    if (isOpening) {
+      const unreadMsgs = messages.filter(m => !m.isRead);
+      if (unreadMsgs.length > 0) {
+        setMessages(prev => prev.map(m => ({ ...m, isRead: true })));
+        unreadMsgs.forEach(m => {
+          messageAPI.markAsRead(m._id).catch(() => {});
+        });
+      }
+    }
+  };
+
+  useEffect(() => {
+    settingsAPI.get().then(res => {
+      if (res.data.settings?.branding) {
+        setBranding(res.data.settings.branding);
+      }
+    }).catch(() => {});
+  }, []);
+
   useEffect(() => { setMenuOpen(false); setProfileOpen(false); }, [location]);
 
   const handleLogout = () => { logout(); navigate('/'); };
 
   const navLinks = [
+    { to: '/', label: 'Home' },
     { to: '/shop', label: 'Shop' },
     { to: '/custom-builder', label: '✨ Build Soap' },
-    { to: '/skin-quiz', label: 'Skin Quiz' },
+    { to: '/skin-quiz', label: 'Skin Match' },
+    { to: '/support', label: 'Help & Contact' },
+    { to: '/about', label: 'About Us' },
   ];
 
   return (
@@ -56,12 +123,16 @@ export default function Navbar() {
 
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2">
-            <div className="w-9 h-9 bg-gradient-to-br from-rose-400 to-pink-500 rounded-full flex items-center justify-center">
-              <span className="text-white text-lg">🧼</span>
+            <div className="w-9 h-9 bg-gradient-to-br from-rose-400 to-pink-500 rounded-full flex items-center justify-center overflow-hidden">
+              {branding.logoImage ? (
+                <img src={branding.logoImage} alt="Logo" className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-white text-lg">{branding.logoEmoji}</span>
+              )}
             </div>
             <div>
-              <span className="font-display font-bold text-gray-900 text-lg leading-none block">Khushi</span>
-              <span className="text-xs text-rose-400 tracking-widest">ENTERPRISE</span>
+              <span className="font-display font-bold text-gray-900 text-lg leading-none block">{branding.nameMain}</span>
+              <span className="text-xs text-rose-400 tracking-widest uppercase">{branding.nameSub}</span>
             </div>
           </Link>
 
@@ -100,11 +171,61 @@ export default function Navbar() {
               )}
             </Link>
 
+            {isAuthenticated && (
+              <div className="relative" ref={notifDropdownRef}>
+                <button onClick={handleBellClick}
+                  className="relative p-2 text-gray-500 hover:text-rose-500 transition-colors">
+                  <FiBell size={18} />
+                  {messages.filter(m => !m.isRead).length > 0 && (
+                    <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full animate-pulse shadow-[0_0_0_2px_white]"></span>
+                  )}
+                </button>
+
+                <AnimatePresence>
+                  {notificationsOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                      className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-gray-100 py-2 z-50 flex flex-col max-h-[400px]"
+                    >
+                      <div className="px-4 border-b border-gray-100 pb-2 mb-2 flex justify-between items-center">
+                        <span className="font-bold text-gray-800 text-sm">Notifications</span>
+                        <span className="bg-rose-50 text-rose-600 text-[10px] px-2 py-0.5 rounded-full font-bold">{messages.filter(m => !m.isRead).length} new</span>
+                      </div>
+                      <div className="flex-1 overflow-y-auto overflow-x-hidden">
+                        {messages.length === 0 ? (
+                          <div className="p-4 text-center text-sm text-gray-400">No messages</div>
+                        ) : (
+                          messages.map((msg) => (
+                            <Link to="/inbox" key={msg._id} onClick={() => { setNotificationsOpen(false); if (!msg.isRead) handleMarkAsRead({stopPropagation:()=> {}}, msg._id); }} className={`p-3 mx-2 rounded-xl mb-1 cursor-pointer transition-colors flex gap-3 group relative ${msg.isRead ? 'hover:bg-gray-50 opacity-70' : 'bg-rose-50/50 hover:bg-rose-50 border border-rose-100/50'}`}>
+                              <div className={`w-8 h-8 rounded-full flex shrink-0 items-center justify-center ${msg.type === 'admin_direct' || msg.type === 'support' ? 'bg-indigo-100 text-indigo-500' : 'bg-rose-100 text-rose-500'}`}>
+                                {msg.type === 'admin_direct' || msg.type === 'support' ? <FiMessageSquare size={14}/> : <FiPackage size={14}/>}
+                              </div>
+                              <div className="flex-1 min-w-0 pr-6">
+                                <p className={`text-sm truncate ${msg.isRead ? 'text-gray-700' : 'font-bold text-gray-900'}`}>{msg.subject}</p>
+                                <p className="text-xs text-gray-500 truncate mt-0.5">{msg.body}</p>
+                              </div>
+                              {!msg.isRead && (
+                                <button onClick={(e) => handleMarkAsRead(e, msg._id)} className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-white shadow-sm border border-gray-100 text-gray-400 hover:text-gray-900 items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity flex">
+                                  <FiX size={12} />
+                                </button>
+                              )}
+                            </Link>
+                          ))
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+
             {isAuthenticated ? (
               <div className="relative" ref={profileDropdownRef}>
                 <button onClick={() => setProfileOpen(!profileOpen)}
-                  className="flex items-center gap-2 bg-rose-50 hover:bg-rose-100 px-3 py-2 rounded-full transition-colors">
-                  <div className="w-6 h-6 bg-rose-200 rounded-full flex items-center justify-center text-xs font-bold text-rose-700">
+                  className="relative flex items-center gap-2 bg-gray-50 hover:bg-gray-100 border border-gray-100 px-3 py-1.5 rounded-full transition-colors ml-2">
+                  <div className="w-6 h-6 bg-rose-100 rounded-full flex items-center justify-center text-xs font-bold text-rose-700">
                     {user?.name?.[0]?.toUpperCase()}
                   </div>
                   <span className="text-sm font-medium text-gray-700 max-w-[80px] truncate">{user?.name}</span>
@@ -125,6 +246,12 @@ export default function Navbar() {
                       )}
                       <Link to="/profile" className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-rose-50">
                         <FiUser size={14} /> My Profile
+                      </Link>
+                      <Link to="/inbox" className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-rose-50 flex justify-between">
+                        <span className="flex items-center gap-2"><FiBell size={14} /> Notifications</span>
+                        {messages.filter(m => !m.isRead).length > 0 && (
+                          <span className="bg-rose-100 text-rose-600 text-[10px] px-1.5 py-0.5 rounded-md font-bold">{messages.filter(m => !m.isRead).length}</span>
+                        )}
                       </Link>
                       <Link to="/orders" className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-rose-50">
                         <FiPackage size={14} /> My Orders

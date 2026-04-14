@@ -8,6 +8,7 @@ const Ingredient = require('../models/Ingredient');
 const SoapBase = require('../models/SoapBase');
 const SoapColor = require('../models/SoapColor');
 const SoapShape = require('../models/SoapShape');
+const Order = require('../models/Order');
 
 const seedData = async () => {
   try {
@@ -17,7 +18,7 @@ const seedData = async () => {
     // Clear existing data
     await Promise.all([
       User.deleteMany(), Product.deleteMany(), Ingredient.deleteMany(),
-      SoapBase.deleteMany(), SoapColor.deleteMany(), SoapShape.deleteMany()
+      SoapBase.deleteMany(), SoapColor.deleteMany(), SoapShape.deleteMany(), Order.deleteMany()
     ]);
     console.log('Cleared existing data');
 
@@ -96,6 +97,7 @@ const seedData = async () => {
         weight: 100,
         stock: 50,
         isFeatured: true,
+        salesCount: 154,
         benefits: ['Deep moisturizing', 'Natural glow', 'Gentle cleansing', 'Anti-aging'],
         howToUse: 'Lather well with water, apply on wet skin, massage gently for 30 seconds, rinse thoroughly.',
         shelfLife: '24 months from manufacture date',
@@ -116,6 +118,7 @@ const seedData = async () => {
         weight: 100,
         stock: 75,
         isFeatured: true,
+        salesCount: 120,
         benefits: ['Fights acne', 'Unclogs pores', 'Controls oil', 'Antibacterial'],
         howToUse: 'Use twice daily. Lather and leave on skin for 1-2 minutes before rinsing for best results.',
         shelfLife: '18 months',
@@ -137,6 +140,7 @@ const seedData = async () => {
         weight: 110,
         stock: 40,
         isFeatured: true,
+        salesCount: 95,
         benefits: ['Ultra gentle', 'Deep nourishment', 'Soothes irritation', 'Soft skin'],
         shelfLife: '18 months',
       },
@@ -156,6 +160,7 @@ const seedData = async () => {
         weight: 100,
         stock: 60,
         isFeatured: false,
+        salesCount: 30,
         benefits: ['Brightens skin', 'Fades dark spots', 'Even skin tone', 'Natural glow'],
         shelfLife: '12 months',
       },
@@ -175,6 +180,7 @@ const seedData = async () => {
         weight: 100,
         stock: 45,
         isFeatured: true,
+        salesCount: 110,
         benefits: ['Stress relieving', 'Deep moisturizing', 'Calming', 'Gentle cleansing'],
         shelfLife: '24 months',
       },
@@ -240,7 +246,77 @@ const seedData = async () => {
    for (const product of products) {
    await Product.create(product);
 }
-    console.log('✅ Products created');
+// Create mock orders for dashboard visualization
+    console.log('Generating mock orders...');
+    const user = await User.findOne({ email: 'priya@example.com' });
+    const statuses = ['pending', 'processing', 'shipped', 'delivered'];
+    const mockOrders = [];
+    const today = new Date();
+    
+    for (let i = 0; i < 40; i++) {
+      // Random date within last 30 days
+      const daysAgo = Math.floor(Math.random() * 30);
+      const orderDate = new Date();
+      orderDate.setDate(today.getDate() - daysAgo);
+      
+      const numItems = Math.floor(Math.random() * 3) + 1;
+      const orderItems = [];
+      let orderTotal = 0;
+      
+      for (let j = 0; j < numItems; j++) {
+        const randomProduct = products[Math.floor(Math.random() * products.length)];
+        const quantity = Math.floor(Math.random() * 2) + 1;
+        const price = randomProduct.discountPrice || randomProduct.price;
+        orderTotal += price * quantity;
+        
+        orderItems.push({
+          product: null,
+          name: randomProduct.name,
+          quantity,
+          price,
+          image: randomProduct.images[0].url
+        });
+      }
+      
+      const isPaid = Math.random() > 0.2;
+      const orderStatus = isPaid ? statuses[Math.floor(Math.random() * statuses.length)] : 'pending';
+      const shippingPrice = 50;
+      
+      mockOrders.push({
+        user: user._id,
+        orderNumber: 'ORD' + Math.floor(100000 + Math.random() * 900000) + i,
+        items: orderItems,
+        shippingAddress: {
+          fullName: user.name,
+          street: '123 Fake St',
+          city: 'Mumbai',
+          state: 'MH',
+          pincode: '400001',
+          phone: user.phone
+        },
+        paymentMethod: isPaid ? 'razorpay' : 'cod',
+        itemsPrice: orderTotal,
+        shippingPrice,
+        totalPrice: orderTotal + shippingPrice,
+        isPaid,
+        paidAt: isPaid ? orderDate : undefined,
+        status: orderStatus,
+        createdAt: orderDate
+      });
+    }
+    
+    // We need objectIds for products so let's fetch them
+    const dbProducts = await Product.find();
+    for (let o of mockOrders) {
+      for (let item of o.items) {
+        const dbProduct = dbProducts.find(p => p.name === item.name);
+        item.product = dbProduct._id;
+      }
+    }
+    
+    await Order.insertMany(mockOrders);
+    console.log('✅ Mock Orders created');
+
 
     const bases = await SoapBase.insertMany([
       { name: 'Shea Butter', key: 'shea_butter', description: 'Ultra-moisturizing white base.', price: 150, color: '#fdfbf7', isActive: true, benefits: 'Moisturizing, Smoothing' },

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useReducer, useEffect } from 'react';
-import { authAPI } from '../services/api';
+import { authAPI, messageAPI } from '../services/api';
 import toast from 'react-hot-toast';
 
 const AuthContext = createContext(null);
@@ -9,6 +9,7 @@ const initialState = {
   token: localStorage.getItem('ke_token') || null,
   loading: true,
   isAuthenticated: !!localStorage.getItem('ke_token'),
+  unreadMessages: 0,
 };
 
 const authReducer = (state, action) => {
@@ -32,6 +33,8 @@ const authReducer = (state, action) => {
     case 'UPDATE_USER':
       localStorage.setItem('ke_user', JSON.stringify(action.payload));
       return { ...state, user: action.payload };
+    case 'SET_UNREAD_MESSAGES':
+      return { ...state, unreadMessages: action.payload };
     case 'DONE_LOADING':
       return { ...state, loading: false };
     default:
@@ -45,10 +48,17 @@ export const AuthProvider = ({ children }) => {
   // Refresh user data on mount if token exists
   useEffect(() => {
     if (state.token) {
-      authAPI.getMe()
-        .then(res => dispatch({ type: 'UPDATE_USER', payload: res.data.user }))
-        .catch(() => dispatch({ type: 'LOGOUT' }))
-        .finally(() => dispatch({ type: 'DONE_LOADING' }));
+      Promise.all([
+        authAPI.getMe(),
+        messageAPI.getMy().catch(() => ({ data: { unreadCount: 0 } }))
+      ]).then(([userRes, msgRes]) => {
+        dispatch({ type: 'UPDATE_USER', payload: userRes.data.user });
+        dispatch({ type: 'SET_UNREAD_MESSAGES', payload: msgRes.data.unreadCount || 0 });
+      }).catch(() => {
+        dispatch({ type: 'LOGOUT' });
+      }).finally(() => {
+        dispatch({ type: 'DONE_LOADING' });
+      });
     } else {
       dispatch({ type: 'DONE_LOADING' });
     }
@@ -79,6 +89,10 @@ export const AuthProvider = ({ children }) => {
     dispatch({ type: 'UPDATE_USER', payload: userData });
   };
 
+  const updateUnreadMessages = (count) => {
+    dispatch({ type: 'SET_UNREAD_MESSAGES', payload: count });
+  };
+
   // Convenience: directly set token + user (used by RegisterPage after OTP verify)
   const loginDirect = (token, userData) => {
     dispatch({ type: 'LOGIN_SUCCESS', payload: { token, user: userData } });
@@ -91,6 +105,7 @@ export const AuthProvider = ({ children }) => {
       login,
       logout,
       updateUser,
+      updateUnreadMessages,
       loginDirect,
       dispatch,
     }}>

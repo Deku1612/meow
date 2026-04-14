@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FiChevronDown, FiChevronUp, FiFilter, FiSearch, FiX, FiTrash2 } from 'react-icons/fi';
-import { orderAPI } from '../../services/api';
+import { FiChevronDown, FiChevronUp, FiFilter, FiSearch, FiX, FiTrash2, FiDownload, FiAlertCircle } from 'react-icons/fi';
+import { orderAPI, adminAPI } from '../../services/api';
 import AdminLayout from '../../components/admin/AdminLayout';
 import toast from 'react-hot-toast';
+import { useSearchParams } from 'react-router-dom';
 
 const STATUS_OPTIONS = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
 const STATUS_COLORS = {
@@ -17,15 +18,30 @@ const STATUS_COLORS = {
 };
 
 const AdminOrders = () => {
+  const [searchParams] = useSearchParams();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filterStatus, setFilterStatus] = useState('');
+  const [filterStatus, setFilterStatus] = useState(searchParams.get('status') || '');
+  const [filterIsPaid, setFilterIsPaid] = useState(searchParams.get('isPaid') || '');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({});
   const [expandedOrder, setExpandedOrder] = useState(null);
   const [updatingId, setUpdatingId] = useState(null);
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [dateFilter, setDateFilter] = useState(searchParams.get('date') || '');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [tempStatus, setTempStatus] = useState('');
+  const [tempDate, setTempDate] = useState('');
+  const [tempIsPaid, setTempIsPaid] = useState('');
+
+  useEffect(() => {
+    if (filtersOpen) {
+      setTempStatus(filterStatus);
+      setTempDate(dateFilter);
+      setTempIsPaid(filterIsPaid);
+    }
+  }, [filtersOpen, filterStatus, dateFilter, filterIsPaid]); // run when opening
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -38,14 +54,14 @@ const AdminOrders = () => {
   const fetch = async () => {
     setLoading(true);
     try {
-      const res = await orderAPI.getAll({ page, limit: 20, status: filterStatus || undefined, search: searchQuery || undefined });
+      const res = await orderAPI.getAll({ page, limit: 20, status: filterStatus || undefined, search: searchQuery || undefined, date: dateFilter || undefined, isPaid: filterIsPaid || undefined });
       setOrders(res.data.orders);
       setPagination(res.data.pagination);
     } catch (err) { console.error(err); }
     finally { setLoading(false); }
   };
 
-  useEffect(() => { fetch(); }, [page, filterStatus, searchQuery]);// eslint-disable-line
+  useEffect(() => { fetch(); }, [page, filterStatus, searchQuery, dateFilter]);// eslint-disable-line
 
   const handleStatusUpdate = async (orderId, newStatus) => {
     setUpdatingId(orderId);
@@ -85,43 +101,151 @@ const AdminOrders = () => {
     }
   };
 
+  const handleExport = async () => {
+    try {
+      const toastId = toast.loading('Generating Orders report...');
+      const res = await adminAPI.getOrdersReport();
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `orders_report_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      toast.success('Report downloaded successfully!', { id: toastId });
+    } catch (err) {
+      toast.error('Failed to download report');
+    }
+  };
+
   return (
     <AdminLayout title="Orders">
-      {/* Filter */}
-      <div className="flex items-center gap-3 mb-6">
-        <FiFilter size={15} className="text-gray-400" />
-        <div className="flex gap-2 flex-wrap">
-          <button onClick={() => { setFilterStatus(''); setPage(1); }}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              !filterStatus ? 'bg-rose-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            }`}>
-            All
-          </button>
-          {STATUS_OPTIONS.map(s => (
-            <button key={s} onClick={() => { setFilterStatus(s); setPage(1); }}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium capitalize transition-colors ${
-                filterStatus === s ? 'bg-rose-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}>
-              {s}
+
+      {/* Filtering Toolbar */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+        <div className="flex items-center gap-3 flex-wrap w-full sm:w-auto">
+          {/* Search Box */}
+          <div className="relative flex-1 min-w-[200px] sm:w-64">
+            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={e => setSearchInput(e.target.value)}
+              placeholder="Search orders..."
+              className="w-full pl-9 pr-8 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-rose-100 transition-all"
+            />
+            {searchInput && (
+              <button onClick={() => setSearchInput('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+                <FiX size={14} />
+              </button>
+            )}
+          </div>
+
+          {/* Filters Dropdown */}
+          <div className="relative">
+            <button
+              onClick={() => setFiltersOpen(!filtersOpen)}
+              className={`flex items-center gap-2 px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium transition-colors ${(filterStatus || dateFilter) ? 'text-rose-600 border-rose-200 bg-rose-50 z-20 relative' : 'text-gray-700 hover:bg-gray-50 z-20 relative'
+                }`}
+            >
+              <FiFilter size={15} /> Filters
+              {(filterStatus || dateFilter) && (
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 absolute top-2 right-2 flex relative right-0 top-0 ml-1"></span>
+              )}
             </button>
-          ))}
+
+            {filtersOpen && (
+              <div
+                className="fixed inset-0 z-10"
+                onClick={() => setFiltersOpen(false)}
+              />
+            )}
+
+            <AnimatePresence>
+              {filtersOpen && (
+                <motion.div
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  className="absolute left-0 sm:left-full top-full mt-2 lg:top-0 lg:mt-0 sm:ml-3 w-64 bg-white border border-gray-100 shadow-xl rounded-xl p-5 z-20"
+                >
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Status</label>
+                      <select
+                        value={tempStatus}
+                        onChange={(e) => setTempStatus(e.target.value)}
+                        className="w-full input-field py-2 text-sm border border-gray-200 rounded-lg px-3 focus:outline-none focus:border-rose-300 focus:ring-1 focus:ring-rose-300 capitalize bg-white"
+                      >
+                        <option value="">All Statuses</option>
+                        {STATUS_OPTIONS.map(s => <option key={s} value={s} className="capitalize">{s}</option>)}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Payment</label>
+                      <select
+                        value={tempIsPaid}
+                        onChange={(e) => setTempIsPaid(e.target.value)}
+                        className="w-full input-field py-2 text-sm border border-gray-200 rounded-lg px-3 focus:outline-none focus:border-rose-300 focus:ring-1 focus:ring-rose-300 bg-white"
+                      >
+                        <option value="">All Payments</option>
+                        <option value="true">Paid</option>
+                        <option value="false">Pending</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Date</label>
+                      <input
+                        type="date"
+                        value={tempDate}
+                        onChange={(e) => setTempDate(e.target.value)}
+                        className="w-full input-field py-2 text-sm border border-gray-200 rounded-lg px-3 focus:outline-none focus:border-rose-300 focus:ring-1 focus:ring-rose-300 bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 mt-6">
+                    <button
+                      onClick={() => {
+                        setFilterStatus(tempStatus);
+                        setDateFilter(tempDate);
+                        setFilterIsPaid(tempIsPaid);
+                        setPage(1);
+                        setFiltersOpen(false);
+                      }}
+                      className="flex-1 bg-rose-500 text-white rounded-lg text-xs py-2 font-semibold hover:bg-rose-600 transition-colors"
+                    >
+                      Apply
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setTempStatus(''); setTempDate(''); setTempIsPaid('');
+                        setFilterStatus(''); setDateFilter(''); setFilterIsPaid('');
+                        setPage(1);
+                        setFiltersOpen(false);
+                      }}
+                      className="flex-1 bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs py-2 font-semibold hover:bg-red-100 transition-colors flex items-center justify-center gap-1"
+                    >
+                      <FiX size={12} /> Clear All
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
-        
-        {/* Search Bar */}
-        <div className="ml-auto relative w-full sm:w-64">
-          <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-          <input
-            type="text"
-            placeholder="Search orders..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full pl-9 pr-8 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-100 focus:border-rose-300 transition-all"
-          />
-          {searchInput && (
-            <button onClick={() => setSearchInput('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
-              <FiX size={14} />
-            </button>
-          )}
+
+        <div className="flex items-center gap-4 sm:ml-auto w-full sm:w-auto justify-between sm:justify-end">
+          <div className="text-sm text-gray-500 min-w-[120px] sm:text-right">
+            Showing {pagination.total || 0} orders
+          </div>
+          {/* Export Button */}
+          <button onClick={handleExport} className="flex items-center gap-2 px-3 py-2 border border-gray-200 shadow-sm rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors whitespace-nowrap">
+            <FiDownload size={14} className="text-gray-500" /> Export CSV
+          </button>
         </div>
       </div>
 
